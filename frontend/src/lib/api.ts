@@ -267,9 +267,12 @@ export const watchlist = {
 
 export const system = {
   health: () =>
-    request<{ status: string; environment?: string; llm_mode?: string }>(
-      "/api/health",
-    ),
+    request<{
+      status: string;
+      environment?: string;
+      llm_mode?: string;
+      checks?: Record<string, string>;
+    }>("/api/health"),
 };
 
 /**

@@ -1,4 +1,8 @@
-"""Public, normalized offer responses. Never includes provider credentials."""
+"""Public, normalized offer responses. Never includes provider credentials.
+
+All offers served by this schema come from the synthetic sample catalogue
+and are labelled `is_sample_data: true` / `source_type: "sample"`.
+"""
 
 from datetime import datetime
 from typing import Optional
@@ -40,6 +44,11 @@ class FeaturedOffer(BaseModel):
     title: str
     description: Optional[str] = None
     category: Optional[str] = None
+    price: float
+    currency: str = "INR"
+    original_price: Optional[float] = None
+    discount_percentage: Optional[float] = None
+    deal_title: Optional[str] = None
     url: str
     image_url: Optional[str] = None
     availability: str = "unknown"

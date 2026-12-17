@@ -22,15 +22,18 @@ import {
   Bell,
 } from "lucide-react";
 import { useState, type CSSProperties } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useConnectionStatus } from "@/hooks/useConnectionStatus";
 
 /**
- * App-shell navigation: a fixed left sidebar on large screens (one hue per
- * section pill, Settings pinned to the bottom-left) and a hamburger drawer
- * on small screens. Body gets `padding-left` on lg+ (see globals.css) so
- * page content and the footer shift right of the sidebar.
+ * Floating Liquid Glass navigation.
+ *
+ * Desktop: a detached glass slab pinned to the left edge (one hue per
+ * section pill, Settings pinned to the bottom). Body gets `padding-left`
+ * on lg+ (see globals.css) so content and the footer clear the panel.
+ * Mobile: a floating glass top bar that opens a full-height glass drawer.
  */
 const LINKS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, hue: "#818cf8" },
@@ -56,7 +59,7 @@ function StatusPill() {
     status === "online" ? "bg-success" : status === "offline" ? "bg-danger" : "bg-muted";
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-medium ${color}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border border-border bg-surface/70 px-2.5 py-1 text-xs font-medium ${color}`}
       data-testid="connection-status"
       data-status={status}
       title={
@@ -87,7 +90,7 @@ function ThemeToggleButton() {
       onClick={toggleTheme}
       aria-label={theme === "light" ? "Switch to night mode" : "Switch to day mode"}
       data-testid="theme-toggle"
-      className="rounded-full border border-border bg-surface p-2 text-muted transition hover:border-accent hover:text-accent"
+      className="btn-icon"
     >
       {theme === "light" ? <Moon size={15} /> : <Sun size={15} />}
     </button>
@@ -96,11 +99,11 @@ function ThemeToggleButton() {
 
 function Brand() {
   return (
-    <Link href="/" className="flex shrink-0 items-center gap-2 font-bold">
-      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-accent to-accent-2 text-[#04101f]">
+    <Link href="/" className="group flex shrink-0 items-center gap-2.5 font-bold">
+      <span className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-accent via-accent-2 to-[#a78bfa] text-[#04101f] shadow-[0_8px_18px_-8px_var(--accent)]">
         <Sparkles size={17} />
       </span>
-      <span className="text-gradient text-lg">ShopMate AI</span>
+      <span className="display text-gradient text-lg">ShopMate AI</span>
     </Link>
   );
 }
@@ -198,7 +201,7 @@ export default function Navbar() {
     <>
       {/* ------------------------------------------------- desktop sidebar */}
       <aside
-        className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col overflow-y-auto border-r border-border bg-surface/80 backdrop-blur-lg lg:flex"
+        className="glass-strong fixed inset-y-4 left-4 z-40 hidden w-60 flex-col overflow-hidden rounded-[1.6rem] lg:flex"
         data-testid="sidebar"
       >
         <div className="h-1 w-full shrink-0" style={{ background: RIBBON }} aria-hidden />
@@ -208,7 +211,7 @@ export default function Navbar() {
 
         <nav
           aria-label="Primary"
-          className="flex flex-1 flex-col gap-1 overflow-y-auto scroll-thin px-3 py-2"
+          className="scroll-thin flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-2"
           data-testid="desktop-nav"
         >
           <NavPills />
@@ -220,8 +223,12 @@ export default function Navbar() {
       </aside>
 
       {/* --------------------------------------------------- mobile topbar */}
-      <header className="sticky top-0 z-40 glass lg:hidden">
-        <div className="h-1 w-full" style={{ background: RIBBON }} aria-hidden />
+      <header className="glass-strong sticky top-3 z-40 mx-3 mt-3 rounded-2xl lg:hidden">
+        <div
+          className="h-1 w-full rounded-t-2xl"
+          style={{ background: RIBBON }}
+          aria-hidden
+        />
         <div className="flex h-14 items-center justify-between px-4">
           <Brand />
           <div className="flex items-center gap-2">
@@ -230,7 +237,7 @@ export default function Navbar() {
               type="button"
               aria-label="Toggle menu"
               onClick={() => setOpen((v) => !v)}
-              className="rounded-lg border border-border p-2"
+              className="btn-icon"
               data-testid="menu-toggle"
             >
               <Menu size={16} />
@@ -240,41 +247,51 @@ export default function Navbar() {
       </header>
 
       {/* --------------------------------------------------- mobile drawer */}
-      {open && (
-        <>
-          <div
-            className="fixed inset-0 z-40 bg-black/50 lg:hidden"
-            onClick={() => setOpen(false)}
-            aria-hidden
-          />
-          <nav
-            aria-label="Primary mobile"
-            className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-border bg-surface lg:hidden"
-            data-testid="mobile-nav"
-          >
-            <div className="h-1 w-full shrink-0" style={{ background: RIBBON }} aria-hidden />
-            <div className="flex items-center justify-between px-4 pb-3 pt-5">
-              <Brand />
-              <button
-                type="button"
-                aria-label="Close menu"
-                onClick={() => setOpen(false)}
-                className="rounded-lg border border-border p-2 text-muted"
-              >
-                <X size={16} />
-              </button>
-            </div>
+      <AnimatePresence>
+        {open && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              className="fixed inset-0 z-40 bg-black/45 backdrop-blur-sm lg:hidden"
+              onClick={() => setOpen(false)}
+              aria-hidden
+            />
+            <motion.nav
+              aria-label="Primary mobile"
+              initial={{ x: -30, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: -30, opacity: 0 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="glass-strong fixed inset-y-3 left-3 z-50 flex w-72 max-w-[85vw] flex-col overflow-hidden rounded-3xl lg:hidden"
+              data-testid="mobile-nav"
+            >
+              <div className="h-1 w-full shrink-0" style={{ background: RIBBON }} aria-hidden />
+              <div className="flex items-center justify-between px-4 pb-3 pt-5">
+                <Brand />
+                <button
+                  type="button"
+                  aria-label="Close menu"
+                  onClick={() => setOpen(false)}
+                  className="btn-icon"
+                >
+                  <X size={16} />
+                </button>
+              </div>
 
-            <div className="flex flex-1 flex-col gap-1 overflow-y-auto scroll-thin px-3 py-2">
-              <NavPills onNavigate={() => setOpen(false)} />
-            </div>
+              <div className="scroll-thin flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-2">
+                <NavPills onNavigate={() => setOpen(false)} />
+              </div>
 
-            <div className="flex shrink-0 flex-col gap-3 border-t border-border p-3">
-              <ControlsBlock onNavigate={() => setOpen(false)} />
-            </div>
-          </nav>
-        </>
-      )}
+              <div className="flex shrink-0 flex-col gap-3 border-t border-border p-3">
+                <ControlsBlock onNavigate={() => setOpen(false)} />
+              </div>
+            </motion.nav>
+          </>
+        )}
+      </AnimatePresence>
     </>
   );
 }

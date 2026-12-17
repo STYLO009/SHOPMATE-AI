@@ -393,11 +393,15 @@ def compare_products(db: Session, product_ids: list[str]) -> ComparisonResult:
     prices = [p.price for p in products]
     cheapest = min(products, key=lambda p: p.price)
 
+    # Deal metadata lives alongside specs so the offers feed can read it, but
+    # it is not a product specification: keep it out of side-by-side compare.
+    deal_meta_keys = {"list_price", "discount_percentage", "offer_text", "offer_expires_at"}
+
     # Union of specification keys across products.
     all_keys: list[str] = []
     for p in products:
         for k in p.specifications.keys():
-            if k not in all_keys:
+            if k not in deal_meta_keys and k not in all_keys:
                 all_keys.append(k)
 
     differences: list[SpecDifference] = []

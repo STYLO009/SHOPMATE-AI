@@ -1,139 +1,140 @@
 "use client";
 
 /**
- * Three.js hero scene — floating "product" geometry with colourful
- * lighting. Client-only (loaded via next/dynamic with ssr:false) and
- * guarded: if WebGL is unavailable (jsdom, old devices) it renders a
- * static gradient panel instead of crashing.
+ * Hero visual — a "liquid glass" prism orb.
+ *
+ * Pure DOM + CSS: a slowly rotating conic gradient sealed inside a
+ * specular-lit sphere, a dashed orbit ring and four floating glass chips.
+ *
+ * This replaces the previous Three.js scene on purpose: the brief calls
+ * for no unnecessary WebGL, and a canvas here cost ~1 MB of bundle plus a
+ * per-frame render pass for what is decorative motion. Everything below is
+ * compositor-only (transform) and honours `prefers-reduced-motion` through
+ * the global reduced-motion rule in globals.css.
  */
 
-import { useEffect, useRef, useState } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { Float } from "@react-three/drei";
-import type { Group } from "three";
+import {
+  GitCompareArrows,
+  Search,
+  Sparkles,
+  Tag,
+} from "lucide-react";
 
-function hasWebGL(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    const canvas = document.createElement("canvas");
-    return !!(
-      canvas.getContext("webgl2") ||
-      canvas.getContext("webgl") ||
-      canvas.getContext("experimental-webgl")
-    );
-  } catch {
-    return false;
-  }
-}
-
-function SpinGroup({ pointer }: { pointer: { x: number; y: number } }) {
-  const groupRef = useRef<Group>(null);
-
-  useFrame((state, delta) => {
-    const g = groupRef.current;
-    if (!g) return;
-    g.rotation.y += delta * 0.25;
-    // Gentle parallax toward the pointer.
-    g.rotation.x += (pointer.y * 0.35 - g.rotation.x) * 0.05;
-    g.position.x += (pointer.x * 0.4 - g.position.x) * 0.05;
-    state.camera.position.z += (6 - state.camera.position.z) * 0.1;
-  });
-
-  return (
-    <group ref={groupRef}>
-      {/* Central "product box" */}
-      <Float speed={1.6} rotationIntensity={0.6} floatIntensity={0.9}>
-        <mesh castShadow>
-          <boxGeometry args={[1.5, 1.5, 1.5]} />
-          <meshStandardMaterial color="#4f8cff" metalness={0.35} roughness={0.25} />
-        </mesh>
-        <mesh scale={1.02}>
-          <boxGeometry args={[1.5, 1.5, 1.5]} />
-          <meshBasicMaterial color="#22d3ee" wireframe transparent opacity={0.35} />
-        </mesh>
-      </Float>
-
-      {/* Orbiting accents */}
-      <Float speed={2.2} rotationIntensity={1.2} floatIntensity={1.4}>
-        <mesh position={[2.4, 1.1, -0.6]}>
-          <icosahedronGeometry args={[0.55, 0]} />
-          <meshStandardMaterial color="#a78bfa" metalness={0.5} roughness={0.2} />
-        </mesh>
-      </Float>
-      <Float speed={1.9} rotationIntensity={1} floatIntensity={1.1}>
-        <mesh position={[-2.5, -0.9, 0.4]}>
-          <torusGeometry args={[0.5, 0.2, 24, 64]} />
-          <meshStandardMaterial color="#f472b6" metalness={0.45} roughness={0.3} />
-        </mesh>
-      </Float>
-      <Float speed={2.5} rotationIntensity={1.4} floatIntensity={1.6}>
-        <mesh position={[1.9, -1.4, 0.8]}>
-          <sphereGeometry args={[0.45, 32, 32]} />
-          <meshStandardMaterial color="#34d399" metalness={0.4} roughness={0.25} />
-        </mesh>
-      </Float>
-      <Float speed={1.4} rotationIntensity={0.8} floatIntensity={1.2}>
-        <mesh position={[-1.8, 1.6, -0.8]}>
-          <coneGeometry args={[0.45, 0.9, 4]} />
-          <meshStandardMaterial color="#fbbf24" metalness={0.5} roughness={0.3} />
-        </mesh>
-      </Float>
-    </group>
-  );
-}
+const CHIPS = [
+  { icon: Search, left: "4%", top: "16%", delay: "0s", hue: "#22d3ee" },
+  { icon: GitCompareArrows, right: "2%", top: "26%", delay: "1.4s", hue: "#f472b6" },
+  { icon: Tag, left: "10%", bottom: "14%", delay: "2.6s", hue: "#fbbf24" },
+  { icon: Sparkles, right: "8%", bottom: "10%", delay: "3.8s", hue: "#a78bfa" },
+];
 
 export default function HeroScene() {
-  const [supported, setSupported] = useState(false);
-  const [pointer, setPointer] = useState({ x: 0, y: 0 });
-
-  useEffect(() => {
-    let alive = true;
-    // Deferred one tick so the first client render matches the server's
-    // fallback tree (hydration-safe), then we upgrade to the live canvas.
-    const boot = window.setTimeout(() => {
-      if (alive) setSupported(hasWebGL());
-    }, 0);
-    const onMove = (e: MouseEvent) => {
-      setPointer({
-        x: (e.clientX / window.innerWidth) * 2 - 1,
-        y: -((e.clientY / window.innerHeight) * 2 - 1),
-      });
-    };
-    window.addEventListener("mousemove", onMove);
-    return () => {
-      alive = false;
-      window.clearTimeout(boot);
-      window.removeEventListener("mousemove", onMove);
-    };
-  }, []);
-
-  if (!supported) {
-    // Graceful fallback (tests, no-WebGL devices): static gradient panel.
-    return (
-      <div
-        className="flex h-full w-full items-center justify-center rounded-2xl border border-border bg-gradient-to-br from-accent/30 via-accent-2/20 to-[#a78bfa]/30"
-        aria-hidden
-        data-testid="hero-scene-fallback"
-      >
-        <span className="text-gradient text-5xl font-black tracking-tighter">3D</span>
-      </div>
-    );
-  }
-
   return (
-    <div className="h-full w-full" data-testid="hero-scene">
-      <Canvas
-        camera={{ position: [0, 0, 6], fov: 45 }}
-        dpr={[1, 1.75]}
-        gl={{ antialias: true, alpha: true }}
-        style={{ background: "transparent" }}
-      >
-        <ambientLight intensity={0.55} />
-        <directionalLight position={[5, 5, 5]} intensity={1.1} color="#ffffff" />
-        <pointLight position={[-6, -3, 2]} intensity={2.2} color="#22d3ee" />
-        <pointLight position={[6, 4, -2]} intensity={2} color="#a78bfa" />
-        <SpinGroup pointer={pointer} />
-      </Canvas>
+    <div
+      className="relative h-full w-full"
+      data-testid="hero-scene"
+      aria-hidden="true"
+    >
+      {/* Ambient halo behind the orb */}
+      <div
+        className="absolute inset-[-14%] rounded-full opacity-70"
+        style={{
+          background:
+            "radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--accent) 42%, transparent) 0%, transparent 62%)",
+        }}
+      />
+
+      {/* Orbit ring */}
+      <div
+        className="absolute left-1/2 top-1/2 h-[86%] w-[86%] -translate-x-1/2 -translate-y-1/2 rounded-full"
+        style={{
+          border: "1px dashed color-mix(in srgb, var(--accent-2) 55%, transparent)",
+          animation: "spin-slow 48s linear infinite",
+        }}
+      />
+      <div
+        className="absolute left-1/2 top-1/2 h-[68%] w-[68%] -translate-x-1/2 -translate-y-1/2 rounded-full"
+        style={{
+          border: "1px solid color-mix(in srgb, var(--glass-edge) 45%, transparent)",
+          animation: "spin-slow 64s linear infinite reverse",
+        }}
+      />
+
+      {/* The sphere */}
+      <div className="absolute left-1/2 top-1/2 h-[62%] w-[62%] -translate-x-1/2 -translate-y-1/2">
+        <div
+          className="absolute inset-0 overflow-hidden rounded-full"
+          style={{
+            boxShadow:
+              "0 40px 90px -40px color-mix(in srgb, var(--accent) 85%, transparent), inset 0 -18px 46px -14px rgba(2,6,23,.75), inset 0 14px 34px -12px rgba(255,255,255,.55)",
+          }}
+        >
+          {/* rotating colour body */}
+          <div
+            className="absolute"
+            style={{
+              inset: "-25%",
+              borderRadius: "50%",
+              background:
+                "conic-gradient(from 200deg, var(--accent), var(--accent-2), #a78bfa, #f472b6, var(--accent))",
+              animation: "spin-slow 30s linear infinite",
+              filter: "saturate(125%)",
+            }}
+          />
+          {/* static specular + refraction highlights (keep the light fixed) */}
+          <div
+            className="absolute inset-0 rounded-full"
+            style={{
+              background:
+                "radial-gradient(circle at 30% 24%, rgba(255,255,255,.92) 0%, rgba(255,255,255,.28) 14%, transparent 42%), radial-gradient(circle at 74% 82%, rgba(255,255,255,.32) 0%, transparent 36%)",
+            }}
+          />
+          <div
+            className="absolute inset-0 rounded-full"
+            style={{
+              background:
+                "linear-gradient(155deg, rgba(255,255,255,.35) 0%, transparent 34%, transparent 66%, rgba(2,6,23,.45) 100%)",
+            }}
+          />
+        </div>
+
+        {/* Inner glass core — a second, smaller sphere for depth */}
+        <div
+          className="absolute h-[46%] w-[46%] rounded-full"
+          style={{
+            left: "50%",
+            top: "50%",
+            background:
+              "radial-gradient(circle at 36% 30%, rgba(255,255,255,.8), rgba(255,255,255,.14) 38%, transparent 70%)",
+            boxShadow: "inset 0 -8px 20px -8px rgba(2,6,23,.6)",
+            animation: "orb-breathe 7s ease-in-out infinite",
+          }}
+        />
+      </div>
+
+      {/* Floating glass chips */}
+      {CHIPS.map(({ delay, hue, ...pos }, i) => {
+        const Icon = pos.icon;
+        const place = {
+          left: pos.left,
+          right: pos.right,
+          top: pos.top,
+          bottom: pos.bottom,
+        };
+        return (
+          <div
+            key={i}
+            className="glass absolute flex h-11 w-11 items-center justify-center rounded-2xl"
+            style={{
+              ...place,
+              color: hue,
+              animation: `orb-float 7s ease-in-out ${delay} infinite`,
+              boxShadow: `0 18px 34px -18px rgba(2,6,23,.8), inset 0 1px 0 var(--glass-edge), 0 0 0 1px color-mix(in srgb, ${hue} 30%, transparent)`,
+            }}
+          >
+            <Icon size={18} />
+          </div>
+        );
+      })}
     </div>
   );
 }

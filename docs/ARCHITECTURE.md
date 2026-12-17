@@ -18,8 +18,8 @@
 │              reviews · conversations · watchlist · health               │
 │  services/   auth · product · pricing · recommendation · review ·      │
 │              conversation · llm                                         │
-│  providers/  base(ABC) · mock_provider(sample dataset) ·               │
-│              merchant_provider(authorized/affiliate HTTP API)           │
+│  providers/  base(ABC) · mock_provider(sample dataset + deals) ·       │
+│              merchant_provider(optional authorized merchant HTTP API)    │
 │  agents/     query · search · price · review · specification ·         │
 │              recommendation · shopping_advisor                          │
 │  graph/      state(TypedDict) · nodes · routing · shopping_graph       │
@@ -82,13 +82,15 @@ hardcoded answers, they are computed from real input + real data.
   shared by every adapter.
 * `providers/mock_provider.py` — **sample dataset** (clearly labelled
   `source_type="sample"` and surfaced in the UI with a "Sample data" badge).
-  Used for local dev/tests so the product search works without merchant
-  credentials. Prices/reviews come from this dataset and are never presented
-  as live.
-* `providers/merchant_provider.py` — HTTP adapter for authorized merchant /
-  affiliate APIs. Configured via env (`MERCHANT_API_URL`, `MERCHANT_API_KEY`);
-  returns an explicit "provider not configured" status instead of fabricating
-  data when absent.
+  The catalogue is fully synthetic: it backs search, chat, compare and the
+  public deals feed. Showcase deals (reference price, discount %, offer label
+  and window) are declared in `providers/sample_data.py` and injected into the
+  same dataset, so every deal is data — never a live retailer feed.
+* `providers/merchant_provider.py` — HTTP adapter for an optional authorized
+  merchant feed. Configured via env (`MERCHANT_API_URL`, `MERCHANT_API_KEY`);
+  when absent it is skipped silently by the registry (no `not_configured`
+  noise in search results), and an explicitly-invoked provider still reports
+  "provider not configured" instead of fabricating data.
 * Provider registry merges, dedupes (by title+brand+merchant) and stamps
   `last_verified_at`.
 

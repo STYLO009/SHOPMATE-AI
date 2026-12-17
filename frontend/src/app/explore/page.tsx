@@ -12,6 +12,7 @@ import { useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { Flame, Loader2, Search, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import Navbar from "@/components/Navbar";
+import PageHeader from "@/components/PageHeader";
 import { useAuth } from "@/context/AuthContext";
 import ProductCard, { type AnyProduct } from "@/components/ProductCard";
 import { products as productsApi, ApiRequestError, watchlist as watchApi } from "@/lib/api";
@@ -193,12 +194,21 @@ function ExploreInner() {
     <>
       <Navbar />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-10">
-        <h1 className="text-3xl font-bold">
-          Explore the <span className="text-gradient">catalogue</span>
-        </h1>
-        <p className="mt-1 text-sm text-muted">
-          Searches every configured provider, merges results and labels sample data.
-        </p>
+        <PageHeader
+          icon={Search}
+          hue="#34d399"
+          title={
+            <>
+              Explore the <span className="text-gradient">catalogue</span>
+            </>
+          }
+          subtitle="Searches every configured provider, merges results and labels sample data."
+          actions={
+            <span className="badge">
+              {result ? `${result.products.length} shown` : "Loading feed…"}
+            </span>
+          }
+        />
 
         {/* Category chips */}
         <div className="mt-5 flex flex-wrap items-center gap-2" role="list" aria-label="Categories">
@@ -225,14 +235,14 @@ function ExploreInner() {
           ))}
         </div>
 
-        <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-3 lg:flex-row">
+        <form onSubmit={onSubmit} className="glass mt-4 flex flex-col gap-3 rounded-2xl p-3 lg:flex-row">
           <div className="relative flex-1">
             <Search size={16} className="absolute left-3 top-3.5 text-muted" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search products…"
-              className="input pl-10"
+              className="input !border-0 !bg-transparent !shadow-none pl-10"
               aria-label="Search query"
             />
           </div>

@@ -5,11 +5,17 @@ IMPORTANT: Every record here is sample data (`is_sample_data=True`,
 and is never represented as live merchant data. Prices, ratings and reviews
 below are part of this dataset, not fabricated at runtime.
 
+The catalogue also carries showcase deals: reference ("list") prices, discount
+percentages and offer labels are declared in `_SHOWCASE_DEALS` below and
+injected into each product's specifications, so the deals page is backed by
+the same synthetic data as search and chat.
+
 When authorized merchant credentials are configured (MERCHANT_API_URL /
 MERCHANT_API_KEY), the merchant provider is queried instead and these records
 are only used as a clearly-labelled fallback.
 """
 
+from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 # (art_key, category)
@@ -641,3 +647,61 @@ SAMPLE_PRODUCTS: list[dict[str, Any]] = [
 # Products with an empty review list: the review analysis agent must report
 # "no review data available" rather than invent sentiment statistics.
 PRODUCTS_WITHOUT_REVIEWS = {"SMP-PHN-006"}
+
+# --------------------------------------------------------------------------
+# Showcase deals (part of the sample dataset)
+# --------------------------------------------------------------------------
+# Each entry pairs a product with its reference (pre-discount) price and a
+# short offer label. The discount percentage and the offer window are derived
+# below so every figure shown on the deals page stays internally consistent
+# with the catalogue price. These are declared data — prices, offer labels and
+# expiries live in this dataset exactly like titles and reviews; nothing is
+# fabricated at runtime and every deal keeps the "Sample data" label.
+
+_SHOWCASE_DEALS: dict[str, dict[str, Any]] = {
+    "SMP-LAP-001": {"list_price": 68990.0, "offer_text": "Festive gaming deal", "days": 6},
+    "SMP-LAP-003": {"list_price": 84990.0, "offer_text": "Bundle savings week", "days": 4},
+    "SMP-LAP-004": {"list_price": 37990.0, "offer_text": "Student special", "days": 9},
+    "SMP-LAP-005": {"list_price": 71990.0, "offer_text": "OLED creator offer", "days": 3},
+    "SMP-LAP-006": {"list_price": 63990.0, "offer_text": "Weekend price drop", "days": 2},
+    "SMP-PHN-001": {"list_price": 79999.0, "offer_text": "Flagship price drop", "days": 5},
+    "SMP-PHN-002": {"list_price": 71999.0, "offer_text": "Galaxy deal days", "days": 7},
+    "SMP-PHN-003": {"list_price": 46999.0, "offer_text": "Value flagship offer", "days": 4},
+    "SMP-PHN-004": {"list_price": 31999.0, "offer_text": "Mid-range megasale", "days": 8},
+    "SMP-PHN-005": {"list_price": 57999.0, "offer_text": "Still-great iPhone deal", "days": 6},
+    "SMP-HPN-001": {"list_price": 5999.0, "offer_text": "Sound week special", "days": 5},
+    "SMP-HPN-002": {"list_price": 3299.0, "offer_text": "Bass drop deal", "days": 3},
+    "SMP-HPN-004": {"list_price": 1799.0, "offer_text": "Starter earbuds offer", "days": 10},
+    "SMP-WCH-001": {"list_price": 4999.0, "offer_text": "Fitness deal", "days": 6},
+    "SMP-WCH-002": {"list_price": 10999.0, "offer_text": "Premium watch offer", "days": 4},
+    "SMP-TAB-001": {"list_price": 29999.0, "offer_text": "Study season deal", "days": 7},
+    "SMP-CAM-001": {"list_price": 64990.0, "offer_text": "Creator camera deal", "days": 5},
+}
+
+
+def _apply_showcase_deals() -> None:
+    """Inject deal fields into the products that carry a showcase deal."""
+    now = datetime.now(timezone.utc)
+    for product in SAMPLE_PRODUCTS:
+        deal = _SHOWCASE_DEALS.get(product["id"])
+        if not deal:
+            continue
+        list_price = float(deal["list_price"])
+        price = float(product["price"])
+        if list_price <= price:
+            continue  # never advertise a fake "discount"
+        discount = round((1.0 - price / list_price) * 100)
+        if discount < 1:
+            continue
+        expires_at = (now + timedelta(days=int(deal.get("days", 7)))).isoformat()
+        product.setdefault("specifications", {}).update(
+            {
+                "list_price": list_price,
+                "discount_percentage": discount,
+                "offer_text": str(deal["offer_text"]),
+                "offer_expires_at": expires_at,
+            }
+        )
+
+
+_apply_showcase_deals()

@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { afterEach, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
 
-// jsdom lacks a few browser APIs used by framer-motion / gsap.
+// jsdom lacks a few browser APIs used by framer-motion.
 window.matchMedia =
   window.matchMedia ||
   ((query: string) =>

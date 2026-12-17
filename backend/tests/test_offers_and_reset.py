@@ -6,30 +6,65 @@ import re
 from unittest.mock import patch
 
 
-def test_offers_search_is_public_and_never_returns_sample_data(client):
-    """Live-offer search must stay empty without affiliate credentials."""
+def test_offers_search_returns_labelled_sample_deals(client):
+    """Deals come from the synthetic catalog, clearly labelled, no errors."""
     resp = client.get("/api/offers/search", params={"query": "headphones"})
     assert resp.status_code == 200
     body = resp.json()
-    assert body["offers"] == []
-    # Sample listings are structurally excluded from this endpoint.
-    assert all(o["is_sample_data"] is False for o in body["offers"])
-    # The missing feed is reported honestly instead of silently empty.
-    assert body["provider_errors"], "expected an explicit provider error"
-    assert "not_configured" in " ".join(body["provider_errors"])
+    assert body["offers"], "sample catalog must back the deals feed"
+    assert body["provider_errors"] == []
+    for offer in body["offers"]:
+        assert offer["is_sample_data"] is True  # clearly labelled
+        assert offer["source_type"] == "sample"
+        assert offer["deal_title"], "every deal carries an offer label"
+        assert offer["discount_percentage"] > 0
+        assert offer["original_price"] > offer["price"]
+        assert offer["expires_at"], "every deal has an offer window"
 
 
 def test_offers_search_requires_a_query(client):
     assert client.get("/api/offers/search", params={"query": ""}).status_code == 422
 
 
-def test_offers_featured_reports_missing_feed_without_faking(client):
+def test_offers_search_skips_undiscounted_listings(client):
+    """Ordinary listings without a showcase deal are not labelled as deals."""
+    resp = client.get("/api/offers/search", params={"query": "studio reference"})
+    assert resp.status_code == 200
+    body = resp.json()
+    # SMP-HPN-003 matches this search but carries no showcase deal.
+    assert "SMP-HPN-003" not in {o["product_id"] for o in body["offers"]}
+    for offer in body["offers"]:
+        assert offer["discount_percentage"] and offer["discount_percentage"] > 0
+
+
+def test_offers_featured_returns_labelled_sample_deals(client):
+    """Featured deals are served from the sample catalog, strongest first."""
+    from app.providers.sample_data import SAMPLE_PRODUCTS
+
     resp = client.get("/api/offers/featured")
     assert resp.status_code == 200
     body = resp.json()
-    assert body["offers"] == []
-    assert all(o["is_sample_data"] is False for o in body["offers"])
-    assert any("not_configured" in e for e in body["provider_errors"])
+    assert body["offers"], "featured deals come from the sample catalog"
+    assert body["provider_errors"] == []
+    for offer in body["offers"]:
+        assert offer["is_sample_data"] is True  # clearly labelled
+        assert offer["source_type"] == "sample"
+        assert offer["price"] > 0
+        assert offer["url"]
+    discounts = [o["discount_percentage"] or 0.0 for o in body["offers"]]
+    assert discounts == sorted(discounts, reverse=True)
+    # Every figure must match the dataset entry for that product — no leaking
+    # or recomputed discount values.
+    deals_by_id = {
+        p["id"]: p["specifications"]
+        for p in SAMPLE_PRODUCTS
+        if "discount_percentage" in (p.get("specifications") or {})
+    }
+    assert len(set(discounts)) > 1, "deals must carry their own discounts"
+    for offer in body["offers"]:
+        specs = deals_by_id[offer["id"]]
+        assert offer["discount_percentage"] == specs["discount_percentage"]
+        assert offer["original_price"] == specs["list_price"]
 
 
 # ------------------------------------------------------------ reset password

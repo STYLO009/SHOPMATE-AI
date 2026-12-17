@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { Bookmark, ExternalLink, Star } from "lucide-react";
 import { formatPrice } from "@/lib/format";
@@ -27,32 +28,61 @@ export default function ProductCard({
 }: ProductCardProps) {
   const rating = product.rating;
   const count = product.review_count ?? 0;
+  const [imgFailed, setImgFailed] = useState(false);
 
   return (
     <motion.article
       layout
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
-      whileHover={{ y: -4 }}
       transition={{ duration: 0.22, ease: "easeOut" }}
-      className="card flex flex-col gap-3 p-4"
+      className="card card-hover shine group flex h-full flex-col gap-3 p-4"
       data-testid="product-card"
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Media — lazy, self-healing (falls back to a tinted glass plate). */}
+      <div className="relative h-32 overflow-hidden rounded-xl border border-border bg-surface-2/60">
+        {product.image_url && !imgFailed ? (
+          /* eslint-disable-next-line @next/next/no-img-element -- sample art and
+             retailer CDNs are arbitrary hosts, so a plain lazy <img> is correct. */
+          <img
+            src={product.image_url}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={() => setImgFailed(true)}
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+        ) : (
+          <div
+            className="flex h-full w-full items-center justify-center"
+            style={{
+              background:
+                "radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 65%), var(--surface-2)",
+            }}
+            aria-hidden
+          >
+            <span className="display text-2xl font-black text-foreground/25">
+              {product.title.slice(0, 1).toUpperCase()}
+            </span>
+          </div>
+        )}
+        <div className="absolute left-2 top-2 flex flex-wrap gap-1.5">
           {product.is_sample_data && (
             <span className="badge-sample" title="Demo dataset — not live listings">
               Sample data
             </span>
           )}
-          <span className="badge">{product.merchant}</span>
         </div>
+      </div>
+
+      <div className="flex items-start justify-between gap-2">
+        <span className="badge">{product.merchant}</span>
         {onSave && (
           <button
             type="button"
             aria-label={saved ? "Remove from saved" : "Save product"}
             onClick={() => onSave(product)}
-            className="rounded-lg border border-border p-1.5 transition hover:border-accent"
+            className="btn-icon !p-1.5"
           >
             <Bookmark
               size={15}
@@ -70,7 +100,7 @@ export default function ProductCard({
       </div>
 
       <div className="flex items-center justify-between">
-        <span className="text-lg font-bold text-gradient">
+        <span className="display text-lg font-bold text-gradient">
           {formatPrice(product.price, product.currency)}
         </span>
         <div className="flex items-center gap-1 text-sm text-muted">
@@ -91,7 +121,11 @@ export default function ProductCard({
           </button>
         )}
         {actionLabel && onSave && (
-          <button type="button" onClick={() => onSave(product)} className="btn-ghost flex-1 text-sm">
+          <button
+            type="button"
+            onClick={() => onSave(product)}
+            className="btn-ghost flex-1 text-sm"
+          >
             {actionLabel}
           </button>
         )}

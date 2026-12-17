@@ -6,6 +6,7 @@ Supports:
 - Conversation persistence + rolling shopping memory (prior_context).
 """
 
+import asyncio
 import json
 import logging
 from typing import AsyncIterator
@@ -16,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.database.connection import get_db
-from app.graph.shopping_graph import run_research
+from app.graph.shopping_graph import STAGE_LABELS, StageCallback, run_research
 from app.models.user import User
 from app.schemas.chat_schema import ChatRequest, ChatResponse, ProductCard
 from app.services import conversation_service
@@ -65,10 +66,13 @@ def _build_response(state: dict, conversation_id: str, message_id: str,
 
 
 async def run_chat_turn(payload: ChatRequest, user: User,
-                        db: Session) -> ChatResponse:
+                        db: Session,
+                        on_stage: StageCallback | None = None) -> ChatResponse:
     """One complete research turn: memory load → graph → persist reply.
 
-    Shared by the JSON endpoint and the SSE stream so both behave identically.
+    Shared by the JSON endpoint and the SSE stream so both behave
+    identically. `on_stage` (streaming only) is forwarded to the graph so
+    the caller receives a live event each time an agent node completes.
     """
     conversation = None
     if payload.conversation_id:
@@ -102,6 +106,7 @@ async def run_chat_turn(payload: ChatRequest, user: User,
             history=history,
             prior_context=prior_context,
             db=db,
+            on_stage=on_stage,
         )
     except HTTPException:
         raise
@@ -161,7 +166,44 @@ async def chat(
 
 async def _stream_chat(payload: ChatRequest, user: User,
                        db: Session) -> StreamingResponse:
-    """SSE stream: emits progress events then the complete final payload."""
+    """SSE stream: live agent stage events, then the complete payload.
+
+    The research graph runs as a producer task that pushes progress into
+    an `asyncio.Queue`; the SSE generator drains that queue and writes each
+    item as it arrives. That is what makes the stages *real-time* — the
+    previous implementation could only say "started" because it awaited the
+    whole run before yielding anything.
+    """
+
+    queue: asyncio.Queue = asyncio.Queue()
+
+    async def on_stage(node: str, phase: str) -> None:
+        # Unbounded queue → put_nowait never blocks, so the graph keeps
+        # running while the SSE generator drains progress concurrently.
+        queue.put_nowait(("stage", {
+            "stage": node,
+            "phase": phase,          # "start" | "done"
+            "message": STAGE_LABELS.get(node, node),
+        }))
+
+    async def producer() -> None:
+        try:
+            response = await run_chat_turn(payload, user, db, on_stage=on_stage)
+        except HTTPException as exc:
+            queue.put_nowait(("error", exc.detail))
+        except Exception:  # noqa: BLE001 — surfaced to the client below
+            logger.exception("stream_chat_failed")
+            queue.put_nowait(("error", {
+                "code": "stream_failed",
+                "message": "The research workflow failed. Please retry.",
+            }))
+        else:
+            queue.put_nowait(("message", response.model_dump(mode="json")))
+        finally:
+            # Sentinel always fires, so the generator can never hang.
+            queue.put_nowait(("done", None))
+
+    task = asyncio.create_task(producer())
 
     async def event_gen() -> AsyncIterator[str]:
         def sse(event: str, data: dict) -> str:
@@ -169,17 +211,27 @@ async def _stream_chat(payload: ChatRequest, user: User,
 
         yield sse("status", {"stage": "started", "message": "Research started"})
         try:
-            response = await run_chat_turn(payload, user, db)
-            yield sse("progress", {"stage": "complete", "trace": response.trace})
-            yield sse("message", response.model_dump(mode="json"))
-            yield sse("done", {"ok": True})
-        except HTTPException as exc:
-            yield sse("error", exc.detail)
-            yield sse("done", {"ok": False})
-        except Exception as exc:
-            logger.exception("stream_chat_failed")
-            yield sse("error", {"code": "stream_failed", "message": str(exc)})
-            yield sse("done", {"ok": False})
+            while True:
+                kind, data = await queue.get()
+                if kind == "stage":
+                    yield sse("stage", data)
+                elif kind == "message":
+                    yield sse("progress", {
+                        "stage": "complete",
+                        "trace": data.get("trace", []),
+                    })
+                    yield sse("message", data)
+                    yield sse("done", {"ok": True})
+                    break
+                elif kind == "error":
+                    yield sse("error", data)
+                    yield sse("done", {"ok": False})
+                    break
+                # "done" is only reached via the branches above.
+        finally:
+            # Client disconnected (or the stream finished): stop the graph run.
+            if not task.done():
+                task.cancel()
 
     return StreamingResponse(
         event_gen(),

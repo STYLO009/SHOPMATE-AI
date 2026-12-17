@@ -188,10 +188,9 @@ async def health():
         "configured" if settings.google_oauth_configured else "not_configured"
     )
     checks["llm_provider"] = settings.llm_provider
-    checks["affiliate_providers"] = {
-        "amazon_creators": "configured" if settings.amazon_creators_configured else "not_configured",
-        "flipkart_affiliate": "configured" if settings.flipkart_affiliate_configured else "not_configured",
-    }
+    # Catalogue source: the synthetic sample dataset always backs discovery,
+    # deals and chat; the merchant API feed is an optional extra.
+    checks["catalog"] = "synthetic_sample_dataset"
 
     healthy = checks["database"] == "ok"
     return {

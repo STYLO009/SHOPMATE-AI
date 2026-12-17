@@ -32,7 +32,7 @@
 """
 
 import logging
-from typing import Any, Optional
+from typing import Any, Awaitable, Callable, Optional
 
 from langgraph.graph import END, START, StateGraph
 
@@ -42,6 +42,36 @@ from app.graph.checkpointer import get_checkpointer
 from app.graph.state import ShoppingState, initial_state
 
 logger = logging.getLogger("shopmate.graph")
+
+#: Human-readable label for every node in the graph. Emitted as live
+#: `stage` events over SSE so the UI can show real agent progress instead
+#: of a generic spinner. Keys are the node names registered in
+#: `build_graph()` below.
+STAGE_LABELS: dict[str, str] = {
+    "understand_node": "Understanding your request",
+    routing.SEARCH: "Searching product providers",
+    routing.COMPARE: "Comparing listed products",
+    routing.REVIEW: "Analysing customer reviews",
+    routing.SPEC: "Extracting specifications",
+    routing.RECOMMEND: "Ranking recommendations",
+    routing.ADVISE: "Writing shopping advice",
+}
+
+#: `on_stage(node, phase)` — phase is "start" (emitted by the node itself)
+#: or "done" (emitted from the `updates` stream as it completes).
+StageCallback = Callable[[str, str], Awaitable[None]]
+
+
+async def _safe_stage(callback: Optional[StageCallback], node: str,
+                      phase: str) -> None:
+    """Progress reporting must never be able to fail a research run."""
+    if callback is None:
+        return
+    try:
+        await callback(node, phase)
+    except Exception:  # noqa: BLE001
+        logger.debug("stage_callback_failed node=%s phase=%s", node, phase,
+                     exc_info=True)
 
 
 def build_graph(checkpointer: Optional[Any] = None):
@@ -116,11 +146,21 @@ async def run_research(
     prior_context: Optional[dict[str, Any]] = None,
     thread_id: Optional[str] = None,
     db: Optional[Any] = None,
+    on_stage: Optional[StageCallback] = None,
 ) -> ShoppingState:
     """Invoke the graph for one research turn.
 
     `db` is passed through `configurable` so nodes share the request's
     session; it is never part of the checkpointed state.
+
+    When `on_stage` is provided the run switches from `ainvoke` to
+    `astream(stream_mode=["values", "updates"])`: each node announces its
+    *start* through the callback (injected into `configurable`, read by
+    `nodes._stage`) and its *completion* from the `updates` stream, giving
+    the caller real live progress. The last `values` payload is returned as
+    the final state — identical to what `ainvoke` would have produced.
+    Without a callback the cheap single-shot path is used, so existing
+    callers and tests are unchanged.
     """
     state = initial_state(
         query=query,
@@ -139,15 +179,30 @@ async def run_research(
         f"{conversation_id}:{__import__('uuid').uuid4().hex[:8]}"
         if conversation_id else f"anon:{__import__('uuid').uuid4().hex[:8]}"
     )
-    config: dict[str, Any] = {
-        "configurable": {
-            "thread_id": resolved_thread,
-            "db": session,
-        }
+    configurable: dict[str, Any] = {
+        "thread_id": resolved_thread,
+        "db": session,
     }
+    if on_stage is not None:
+        configurable["on_stage"] = on_stage
+    config: dict[str, Any] = {"configurable": configurable}
     try:
-        result = await get_graph().ainvoke(state, config=config)
-        return result  # type: ignore[return-value]
+        graph = get_graph()
+        if on_stage is None:
+            return await graph.ainvoke(state, config=config)  # type: ignore[return-value]
+
+        final: Optional[ShoppingState] = None
+        async for mode, payload in graph.astream(
+            state, config=config, stream_mode=["values", "updates"]
+        ):
+            if mode == "values":
+                final = payload
+                continue
+            # `updates` mode yields {node_name: partial_state} per super-step.
+            for node_name in payload or {}:
+                if node_name in STAGE_LABELS:
+                    await _safe_stage(on_stage, node_name, "done")
+        return final if final is not None else state  # type: ignore[return-value]
     finally:
         if owns_session:
             session.close()

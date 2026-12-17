@@ -108,6 +108,21 @@ def test_compare_needs_two_products(auth_client):
     assert resp.status_code == 422
 
 
+def test_compare_ignores_deal_metadata(auth_client):
+    """Deal fields back the offers feed; they are not product specifications."""
+    resp = auth_client.post(
+        "/api/products/compare",
+        json={"product_ids": ["SMP-PHN-001", "SMP-PHN-002"]},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    deal_meta = {"list_price", "discount_percentage", "offer_text", "offer_expires_at"}
+    for d in body["spec_differences"]:
+        assert d["spec"] not in deal_meta
+    for key in body["missing_specs"]:
+        assert key not in deal_meta
+
+
 def test_compare_unknown_products_404(auth_client):
     resp = auth_client.post(
         "/api/products/compare",

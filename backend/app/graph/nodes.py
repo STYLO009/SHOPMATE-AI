@@ -38,6 +38,24 @@ def _db(config: RunnableConfig | dict[str, Any]) -> Session:
     return db
 
 
+async def _stage(config: RunnableConfig | dict[str, Any], node: str) -> None:
+    """Announce that `node` is starting, if the caller asked for progress.
+
+    `run_research` injects an async `on_stage` callback into
+    `configurable` when the API is streaming; node *completion* is reported
+    separately by the `updates` stream, so the UI gets an honest
+    "running now" / "finished" pair. Absent a callback (JSON endpoint,
+    tests) this is a no-op.
+    """
+    cb = (config or {}).get("configurable", {}).get("on_stage")
+    if cb is None:
+        return
+    try:
+        await cb(node, "start")
+    except Exception:  # noqa: BLE001 — progress must never break a research run
+        logger.debug("stage_start_failed node=%s", node, exc_info=True)
+
+
 def _trace(state: ShoppingState, agent: str, status: str, started: float,
            detail: str | None = None) -> list[dict[str, Any]]:
     """New trace entry only — `trace` uses an append reducer."""
@@ -66,6 +84,7 @@ def _comparison_products(state: ShoppingState) -> list[dict[str, Any]]:
 
 async def understand_node(state: ShoppingState, config: RunnableConfig) -> ShoppingState:
     """Agent 1: classify intent + extract budget/specs/usage with memory."""
+    await _stage(config, "understand_node")
     started = time.perf_counter()
     agent = QueryUnderstandingAgent()
     try:
@@ -119,6 +138,7 @@ async def understand_node(state: ShoppingState, config: RunnableConfig) -> Shopp
 
 async def search_node(state: ShoppingState, config: RunnableConfig) -> ShoppingState:
     """Agent 2: discover products from providers (budget + spec filtered)."""
+    await _stage(config, "search_node")
     started = time.perf_counter()
     agent = ProductDiscoveryAgent()
     u = state.get("understanding") or {}
@@ -155,6 +175,7 @@ async def search_node(state: ShoppingState, config: RunnableConfig) -> ShoppingS
 
 async def compare_node(state: ShoppingState, config: RunnableConfig) -> ShoppingState:
     """Agent 3: merchant price comparison + freshness for target products."""
+    await _stage(config, "compare_node")
     started = time.perf_counter()
     agent = PriceComparisonAgent()
     u = state.get("understanding") or {}
@@ -182,6 +203,7 @@ async def compare_node(state: ShoppingState, config: RunnableConfig) -> Shopping
 
 async def review_node(state: ShoppingState, config: RunnableConfig) -> ShoppingState:
     """Agent 4: analyse ACTUAL provider-supplied reviews."""
+    await _stage(config, "review_node")
     started = time.perf_counter()
     agent = ReviewAnalysisAgent()
     u = state.get("understanding") or {}
@@ -216,6 +238,7 @@ async def compare_prices_node(state: ShoppingState, config: RunnableConfig) -> S
 
 async def spec_node(state: ShoppingState, config: RunnableConfig) -> ShoppingState:
     """Agent 5: specification comparison across candidates."""
+    await _stage(config, "spec_node")
     started = time.perf_counter()
     agent = SpecificationAnalysisAgent()
     u = state.get("understanding") or {}
@@ -253,6 +276,7 @@ async def spec_node(state: ShoppingState, config: RunnableConfig) -> ShoppingSta
 
 async def recommend_node(state: ShoppingState, config: RunnableConfig) -> ShoppingState:
     """Agent 6: hybrid, explainable ranking of the candidates."""
+    await _stage(config, "recommend_node")
     started = time.perf_counter()
     agent = RecommendationAgent()
     u = state.get("understanding") or {}
@@ -286,6 +310,7 @@ async def recommend_node(state: ShoppingState, config: RunnableConfig) -> Shoppi
 
 async def advise_node(state: ShoppingState, config: RunnableConfig) -> ShoppingState:
     """Agent 7: combine everything into the final shopping advice."""
+    await _stage(config, "advise_node")
     started = time.perf_counter()
     agent = ShoppingAdvisorAgent()
     # Multi-product review analysis wraps results as {"items": [...]} — unwrap

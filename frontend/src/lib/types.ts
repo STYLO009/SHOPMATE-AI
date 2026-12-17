@@ -90,6 +90,11 @@ export interface FeaturedOffer {
   title: string;
   description: string | null;
   category: string | null;
+  price: number;
+  currency: string;
+  original_price: number | null;
+  discount_percentage: number | null;
+  deal_title: string | null;
   url: string;
   image_url: string | null;
   availability: string;

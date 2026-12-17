@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import AuthGuard from "@/components/AuthGuard";
+import PageHeader from "@/components/PageHeader";
 import { useAuth } from "@/context/AuthContext";
 import {
   conversations as conversationsApi,
@@ -122,57 +123,40 @@ function DashboardInner() {
     <>
       <Navbar />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-10">
-        {/* Gradient hero card */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-indigo-600/90 via-violet-600/80 to-cyan-600/70 p-7 text-white shadow-xl shadow-indigo-900/20"
-        >
-          <div
-            className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10 blur-2xl"
-            aria-hidden
-          />
-          <div
-            className="absolute -bottom-20 left-1/3 h-56 w-56 rounded-full bg-cyan-300/15 blur-2xl"
-            aria-hidden
-          />
-          <div className="relative flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur">
-                <Sparkles size={12} /> Agentic shopping workspace
-              </span>
-              <h1 className="mt-3 text-3xl font-bold">
-                Welcome back{user ? `, ${user.full_name.split(" ")[0]}` : ""}
-                👋
-              </h1>
-              <p className="mt-1 max-w-xl text-sm text-white/80">
-                Start a question, explore categories, or jump back into a
-                conversation — the research graph remembers your budget and
-                preferences across turns.
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <Link
-                href="/explore"
-                className="flex items-center gap-1.5 rounded-xl bg-white/15 px-4 py-2.5 text-sm font-semibold backdrop-blur transition hover:bg-white/25"
-              >
+        {/* Hero — glass banner with the spectrum ribbon */}
+        <PageHeader
+          icon={Sparkles}
+          hue="#818cf8"
+          title={
+            <>
+              Welcome back{user ? `, ${user.full_name.split(" ")[0]}` : ""}{" "}
+              <span className="text-gradient">— let&apos;s research</span>
+            </>
+          }
+          subtitle="Start a question, explore categories, or jump back into a conversation — the research graph remembers your budget and preferences across turns."
+          actions={
+            <>
+              <Link href="/explore" className="btn-ghost flex items-center gap-1.5 text-sm">
                 <TrendingUp size={15} /> Explore
               </Link>
-              <Link
-                href="/compare"
-                className="flex items-center gap-1.5 rounded-xl bg-white/15 px-4 py-2.5 text-sm font-semibold backdrop-blur transition hover:bg-white/25"
-              >
+              <Link href="/compare" className="btn-ghost flex items-center gap-1.5 text-sm">
                 <Scale size={15} /> Compare
               </Link>
-              <Link
-                href="/chat"
-                className="flex items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700 transition hover:bg-white/90"
-              >
+              <Link href="/chat" className="btn-primary flex items-center gap-1.5 text-sm">
                 <MessageSquare size={15} /> New research
               </Link>
-            </div>
+            </>
+          }
+        >
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+            <span className="badge">
+              <Sparkles size={11} className="text-accent-2" /> Agentic shopping workspace
+            </span>
+            <span className="badge">7 specialist agents</span>
+            <span className="badge">Explainable ranking</span>
+            <span className="badge-sample">Sample data badged</span>
           </div>
-        </motion.div>
+        </PageHeader>
 
         {/* Stat tiles */}
         <section className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -209,7 +193,7 @@ function DashboardInner() {
 
         {/* Quick prompts */}
         <section className="mt-9">
-          <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted">
+          <h2 className="display flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted">
             <Sparkles size={14} className="text-accent-2" /> Ask anything
           </h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -243,7 +227,7 @@ function DashboardInner() {
           {/* Categories */}
           <section className="card p-5">
             <div className="flex items-center justify-between">
-              <h2 className="font-semibold">Categories in the catalogue</h2>
+              <h2 className="display font-semibold">Categories in the catalogue</h2>
               <Link href="/explore" className="text-sm text-accent hover:underline">
                 Browse all
               </Link>
@@ -289,7 +273,7 @@ function DashboardInner() {
           {/* Recent conversations */}
           <section className="card p-5">
             <div className="flex items-center justify-between">
-              <h2 className="font-semibold">Recent research</h2>
+              <h2 className="display font-semibold">Recent research</h2>
               <Link href="/history" className="text-sm text-accent hover:underline">
                 View all
               </Link>

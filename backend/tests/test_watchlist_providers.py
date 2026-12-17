@@ -126,13 +126,25 @@ async def test_registry_merchant_not_configured_is_reported(auth_client):
 
 
 @pytest.mark.asyncio
-async def test_search_endpoint_reports_provider_errors(auth_client):
+async def test_default_registry_skips_unconfigured_providers():
+    """The default stack serves the synthetic catalog with no error state."""
+    from app.providers import get_registry
+
+    registry = get_registry()
+    result = await registry.search("laptop", limit=5)
+    assert result.products, "sample catalog must always answer"
+    assert result.error is None  # unconfigured optional providers are skipped
+    assert result.is_sample_data is True  # clearly labelled
+
+
+def test_search_endpoint_serves_labelled_sample_data(auth_client):
     resp = auth_client.post("/api/products/search", json={"query": "laptop"})
     assert resp.status_code == 200
     body = resp.json()
-    # merchant not configured in tests → surfaced, not hidden
-    assert body["provider_errors"]
+    # Unconfigured optional providers are skipped, not surfaced as errors.
+    assert body["provider_errors"] == []
     assert body["is_sample_data"] is True
+    assert "sample_dataset" in body["providers_queried"]
 
 
 # --- system ----------------------------------------------------------------

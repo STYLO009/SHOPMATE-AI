@@ -67,18 +67,13 @@ class Settings(BaseSettings):
     llm_provider: str = "auto"
 
     # --- Product data providers ---
-    # Authorized merchant / affiliate API (optional). When unset, the
-    # clearly-labelled sample dataset provider is used for discovery.
+    # The catalog is fully synthetic (clearly-labelled sample dataset). An
+    # authorized merchant API feed is optional: when these are set the merchant
+    # provider is queried alongside the sample dataset, otherwise discovery is
+    # served entirely by the sample dataset with no error state.
     merchant_api_url: str = ""
     merchant_api_key: str = ""
     provider_timeout_seconds: float = 10.0
-    flipkart_affiliate_id: str = ""
-    flipkart_affiliate_token: str = ""
-    amazon_creators_client_id: str = ""
-    amazon_creators_client_secret: str = ""
-    amazon_creators_credential_version: str = "3.2"
-    amazon_associate_tag: str = ""
-    amazon_marketplace: str = "www.amazon.in"
 
     # --- Email (optional; SMTP creds absent => console/development mode) ---
     smtp_host: str = ""
@@ -111,16 +106,8 @@ class Settings(BaseSettings):
         return self.database_url.startswith("sqlite")
 
     @property
-    def flipkart_affiliate_configured(self) -> bool:
-        return bool(self.flipkart_affiliate_id and self.flipkart_affiliate_token)
-
-    @property
-    def amazon_creators_configured(self) -> bool:
-        return bool(
-            self.amazon_creators_client_id
-            and self.amazon_creators_client_secret
-            and self.amazon_associate_tag
-        )
+    def merchant_api_configured(self) -> bool:
+        return bool(self.merchant_api_url and self.merchant_api_key)
 
 
 @lru_cache

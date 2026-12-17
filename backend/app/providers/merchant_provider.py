@@ -53,7 +53,7 @@ class MerchantProvider(ProductProvider):
 
     @property
     def configured(self) -> bool:
-        return bool(settings.merchant_api_url and settings.merchant_api_key)
+        return settings.merchant_api_configured
 
     def _headers(self) -> dict[str, str]:
         return {
