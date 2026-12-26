@@ -8,10 +8,12 @@
 
 import type {
   AuthResponse,
+  Basket,
   ChatResponse,
   ComparisonResult,
   Conversation,
   ConversationDetail,
+  Order,
   Product,
   FeaturedOffer,
   RetailOffer,
@@ -260,6 +262,50 @@ export const watchlist = {
   unsave: (product_id: string) =>
     request<void>(`/api/watchlist/saved/${encodeURIComponent(product_id)}`, {
       method: "DELETE",
+    }),
+};
+
+/* ----------------------------------------------------- basket / orders */
+
+export const basket = {
+  get: () => request<Basket>("/api/basket"),
+
+  /** Add a product (accepts internal id or provider id like SMP-LAP-001). */
+  add: (product_id: string, quantity = 1) =>
+    request<Basket>("/api/basket/items", {
+      method: "POST",
+      body: { product_id, quantity },
+    }),
+
+  /** Set quantity; 0 removes the line. */
+  setQuantity: (product_id: string, quantity: number) =>
+    request<Basket>(`/api/basket/items/${encodeURIComponent(product_id)}`, {
+      method: "PATCH",
+      body: { quantity },
+    }),
+
+  remove: (product_id: string) =>
+    request<Basket>(`/api/basket/items/${encodeURIComponent(product_id)}`, {
+      method: "DELETE",
+    }),
+
+  clear: () => request<Basket>("/api/basket", { method: "DELETE" }),
+};
+
+export const orders = {
+  /** Place the basket as a demo order — returns the receipt. */
+  place: (data: { shipping_address?: string; payment_method?: string } = {}) =>
+    request<Order>("/api/orders", { method: "POST", body: data }),
+
+  list: () => request<Order[]>("/api/orders"),
+
+  get: (id: string) => request<Order>(`/api/orders/${encodeURIComponent(id)}`),
+
+  /** Cancel a placed order; `reason` is the buyer's issue, kept on the receipt. */
+  cancel: (id: string, reason: string) =>
+    request<Order>(`/api/orders/${encodeURIComponent(id)}/cancel`, {
+      method: "POST",
+      body: { reason },
     }),
 };
 

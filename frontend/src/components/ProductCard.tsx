@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Bookmark, ExternalLink, Star } from "lucide-react";
+import { Bookmark, Check, ExternalLink, ShoppingCart, Star } from "lucide-react";
 import { formatPrice } from "@/lib/format";
 import type { Product, ProductCard as Card } from "@/lib/types";
 
@@ -13,8 +13,11 @@ interface ProductCardProps {
   product: AnyProduct;
   onSave?: (product: AnyProduct) => void;
   onCompare?: (product: AnyProduct) => void;
+  onAddToBasket?: (product: AnyProduct) => void;
   saved?: boolean;
   compareSelected?: boolean;
+  /** True when this product is already in the basket. */
+  inBasket?: boolean;
   actionLabel?: string;
 }
 
@@ -22,8 +25,10 @@ export default function ProductCard({
   product,
   onSave,
   onCompare,
+  onAddToBasket,
   saved = false,
   compareSelected = false,
+  inBasket = false,
   actionLabel,
 }: ProductCardProps) {
   const rating = product.rating;
@@ -111,6 +116,20 @@ export default function ProductCard({
       </div>
 
       <div className="mt-auto flex items-center gap-2">
+        {onAddToBasket && (
+          <button
+            type="button"
+            onClick={() => onAddToBasket(product)}
+            aria-label={inBasket ? "Added to basket" : "Add to basket"}
+            data-testid="add-to-basket"
+            className={`btn-ghost flex flex-1 items-center justify-center gap-1.5 text-sm ${
+              inBasket ? "border-accent text-accent" : ""
+            }`}
+          >
+            {inBasket ? <Check size={14} /> : <ShoppingCart size={14} />}
+            {inBasket ? "In basket" : "Add"}
+          </button>
+        )}
         {onCompare && (
           <button
             type="button"

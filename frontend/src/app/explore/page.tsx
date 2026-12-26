@@ -14,6 +14,7 @@ import { Flame, Loader2, Search, SlidersHorizontal, Sparkles, X } from "lucide-r
 import Navbar from "@/components/Navbar";
 import PageHeader from "@/components/PageHeader";
 import { useAuth } from "@/context/AuthContext";
+import { useBasket } from "@/context/BasketContext";
 import ProductCard, { type AnyProduct } from "@/components/ProductCard";
 import { products as productsApi, ApiRequestError, watchlist as watchApi } from "@/lib/api";
 import type { SearchResponse } from "@/lib/types";
@@ -54,6 +55,7 @@ const SORTS = [
 
 function ExploreInner() {
   const { user } = useAuth();
+  const { add: addToBasket, ids: basketIds } = useBasket();
   const params = useSearchParams();
   const [query, setQuery] = useState(() => params.get("q") ?? "");
   const [category, setCategory] = useState<string>(params.get("category") ?? "");
@@ -185,6 +187,19 @@ function ExploreInner() {
       }
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : "Could not update saved list.");
+    }
+  };
+
+  const onAddToBasket = async (p: AnyProduct) => {
+    const id = "provider_product_id" in p ? p.provider_product_id : p.product_id;
+    try {
+      await addToBasket(id);
+    } catch (err) {
+      setError(
+        err instanceof ApiRequestError
+          ? err.message
+          : "Could not add the product to your basket.",
+      );
     }
   };
 
@@ -359,6 +374,10 @@ function ExploreInner() {
                 product={p}
                 saved={savedIds.has(p.provider_product_id)}
                 onSave={user ? toggleSave : undefined}
+                onAddToBasket={user ? () => void onAddToBasket(p) : undefined}
+                inBasket={
+                  basketIds.has(p.id) || basketIds.has(p.provider_product_id)
+                }
               />
             </motion.div>
           ))}

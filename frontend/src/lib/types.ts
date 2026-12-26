@@ -137,6 +137,52 @@ export interface ComparisonResult {
   best_value_id: string | null;
 }
 
+/* -------------------------------------------------- basket / orders */
+
+export interface BasketItem {
+  id: string;
+  product: Product;
+  quantity: number;
+  line_total: number;
+  added_at: string;
+}
+
+export interface Basket {
+  items: BasketItem[];
+  total_items: number;
+  subtotal: number;
+  currency: string;
+}
+
+export interface OrderItem {
+  id: string;
+  product_id: string | null;
+  title: string;
+  merchant: string;
+  image_url: string | null;
+  unit_price: number;
+  quantity: number;
+  line_total: number;
+  currency: string;
+}
+
+export interface Order {
+  id: string;
+  receipt_no: string;
+  status: string;
+  subtotal: number;
+  shipping: number;
+  total: number;
+  currency: string;
+  payment_method: string;
+  shipping_address: string | null;
+  is_sample_order: boolean;
+  cancel_reason: string | null;
+  cancelled_at: string | null;
+  created_at: string;
+  items: OrderItem[];
+}
+
 export interface ReviewTheme {
   theme: string;
   sentiment: "positive" | "negative" | "neutral";

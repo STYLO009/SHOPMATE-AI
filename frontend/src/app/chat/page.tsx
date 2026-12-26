@@ -30,6 +30,7 @@ import {
   Scale,
   Send,
   Sparkles,
+  Star,
   User,
   X,
 } from "lucide-react";
@@ -44,6 +45,7 @@ import {
   products as productsApi,
   streamChat,
 } from "@/lib/api";
+import { useBasket } from "@/context/BasketContext";
 import type { ChatResponse, ComparisonResult, RankedProduct } from "@/lib/types";
 import { factorLabel, formatPrice, scorePercent } from "@/lib/format";
 
@@ -66,6 +68,7 @@ let seq = 0;
 
 function ChatInner() {
   const params = useSearchParams();
+  const { add: addToBasket, ids: basketIds } = useBasket();
   const [entries, setEntries] = useState<Entry[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -82,6 +85,7 @@ function ChatInner() {
   const [comparison, setComparison] = useState<ComparisonResult | null>(null);
   const [compareBusy, setCompareBusy] = useState(false);
   const [compareError, setCompareError] = useState<string | null>(null);
+  const [basketError, setBasketError] = useState<string | null>(null);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -276,6 +280,19 @@ function ChatInner() {
     }
   };
 
+  const addProductToBasket = async (productId: string) => {
+    setBasketError(null);
+    try {
+      await addToBasket(productId);
+    } catch (err) {
+      setBasketError(
+        err instanceof ApiRequestError
+          ? err.message
+          : "Could not add the product to your basket.",
+      );
+    }
+  };
+
   const latest = [...entries]
     .reverse()
     .find((e) => e.role === "assistant")?.response;
@@ -390,9 +407,23 @@ function ChatInner() {
               <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">
                 Products found
               </h2>
+              {basketError && (
+                <p role="alert" className="mt-2 text-xs text-danger">
+                  {basketError}
+                </p>
+              )}
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 {latest.products.map((p) => (
-                  <ProductCard key={p.product_id} product={p} />
+                  <ProductCard
+                    key={p.product_id}
+                    product={p}
+                    onCompare={() => toggleCompare(p.product_id)}
+                    compareSelected={compareIds.includes(p.product_id)}
+                    onAddToBasket={() => void addProductToBasket(p.product_id)}
+                    inBasket={
+                      basketIds.has(p.product_id)
+                    }
+                  />
                 ))}
               </div>
             </section>
@@ -766,6 +797,32 @@ function ComparisonTable({ result }: { result: ComparisonResult }) {
           </tr>
         </thead>
         <tbody>
+          {/* Price + rating always shown so every column has real values. */}
+          <tr className="border-t border-border">
+            <th className="p-2 text-xs font-medium text-muted">price</th>
+            {result.products.map((p) => (
+              <td key={p.id} className="p-2 font-semibold">
+                {formatPrice(p.price, p.currency)}
+                {p.id === result.cheapest_product_id && (
+                  <CheckCircle2
+                    size={12}
+                    className="ml-1 inline text-success"
+                    aria-label="Cheapest"
+                  />
+                )}
+              </td>
+            ))}
+          </tr>
+          <tr className="border-t border-border">
+            <th className="p-2 text-xs font-medium text-muted">rating</th>
+            {result.products.map((p) => (
+              <td key={p.id} className="p-2">
+                <Star size={12} className="mr-1 inline fill-warning text-warning" />
+                {p.rating != null ? p.rating.toFixed(1) : "—"}
+                <span className="text-xs text-muted"> ({p.review_count ?? 0})</span>
+              </td>
+            ))}
+          </tr>
           {result.spec_differences.map((diff) => (
             <tr key={diff.spec} className="border-t border-border">
               <th className="p-2 text-xs font-medium text-muted">

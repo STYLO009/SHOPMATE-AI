@@ -63,6 +63,32 @@ def session_scope() -> Generator[Session, None, None]:
         db.close()
 
 
+def _ensure_sqlite_columns() -> None:
+    """`create_all` creates missing tables but never adds columns — patch dev DBs.
+
+    Alembic remains the real migration path; this keeps a locally created
+    SQLite file usable after models gain a column (e.g. order cancellation).
+    New columns must not use server defaults (SQLite can't ADD them).
+    """
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(engine)
+    existing_tables = set(inspector.get_table_names())
+    for table in Base.metadata.sorted_tables:
+        if table.name not in existing_tables:
+            continue
+        existing = {c["name"] for c in inspector.get_columns(table.name)}
+        missing = [c for c in table.columns if c.name not in existing]
+        if not missing:
+            continue
+        with engine.begin() as conn:
+            for col in missing:
+                col_type = col.type.compile(dialect=engine.dialect)
+                conn.execute(text(
+                    f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {col_type}'
+                ))
+
+
 def init_db() -> None:
     """Create tables (development convenience; Alembic is the migration path)."""
     from app import models  # noqa: F401  (register models with the metadata)
@@ -70,3 +96,4 @@ def init_db() -> None:
 
     if settings.is_sqlite:
         Base.metadata.create_all(bind=engine)
+        _ensure_sqlite_columns()

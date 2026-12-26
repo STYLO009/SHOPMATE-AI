@@ -13,6 +13,7 @@ import {
   Search,
   Tag,
   Settings,
+  ShoppingCart,
   Sparkles,
   Sun,
   WifiOff,
@@ -24,6 +25,7 @@ import {
 import { useState, type CSSProperties } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useAuth } from "@/context/AuthContext";
+import { useBasket } from "@/context/BasketContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useConnectionStatus } from "@/hooks/useConnectionStatus";
 
@@ -41,6 +43,7 @@ const LINKS = [
   { href: "/explore", label: "Explore", icon: Search, hue: "#34d399" },
   { href: "/deals", label: "Live deals", icon: Tag, hue: "#fbbf24" },
   { href: "/compare", label: "Compare", icon: Scale, hue: "#f472b6" },
+  { href: "/basket", label: "Basket", icon: ShoppingCart, hue: "#2dd4bf" },
   { href: "/saved", label: "Saved", icon: Bookmark, hue: "#a78bfa" },
   { href: "/watchlist", label: "Watchlist", icon: Bell, hue: "#fb923c" },
   { href: "/history", label: "History", icon: History, hue: "#60a5fa" },
@@ -111,6 +114,7 @@ function Brand() {
 /** Vertical list of section pills (used by sidebar + mobile drawer). */
 function NavPills({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
+  const { count } = useBasket();
   return (
     <>
       {LINKS.map(({ href, label, icon: Icon, hue }) => {
@@ -127,6 +131,15 @@ function NavPills({ onNavigate }: { onNavigate?: () => void }) {
             <Icon size={15} />
             <span className="nav-pill-dot h-1.5 w-1.5 rounded-full bg-transparent" />
             {label}
+            {href === "/basket" && count > 0 && (
+              <span
+                className="ml-auto rounded-full bg-accent px-1.5 py-px text-[10px] font-bold text-[#04101f]"
+                data-testid="basket-count"
+                aria-label={`${count} items in basket`}
+              >
+                {count}
+              </span>
+            )}
           </Link>
         );
       })}

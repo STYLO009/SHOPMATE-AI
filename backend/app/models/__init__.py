@@ -6,6 +6,7 @@ from app.models.conversation import (  # noqa: F401
     SavedProduct,
     WatchlistEntry,
 )
+from app.models.order import BasketItem, Order, OrderItem  # noqa: F401
 from app.models.product import PriceHistory, Product, ProductReview, UserPreference  # noqa: F401
 from app.models.user import PasswordResetToken, User  # noqa: F401
 
@@ -20,4 +21,7 @@ __all__ = [
     "Message",
     "SavedProduct",
     "WatchlistEntry",
+    "BasketItem",
+    "Order",
+    "OrderItem",
 ]

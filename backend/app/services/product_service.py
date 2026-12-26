@@ -377,6 +377,8 @@ _NUMERIC_SPEC_DIRECTIONS: dict[str, str] = {
 
 
 def _fmt(value: Any) -> str:
+    if value is None:
+        return "—"  # spec not published for this product (never "None")
     if isinstance(value, bool):
         return "Yes" if value else "No"
     if isinstance(value, float):
@@ -487,11 +489,14 @@ def _build_verdict(
     """One honest sentence derived only from computed comparison facts."""
     by_id = {p.id: p for p in products}
     value = by_id.get(best_value_id or "")
-    price_bit = (
-        f" Prices differ by {price_difference:,.0f}."
-        if price_difference and price_difference > 0
-        else " Both are priced the same."
-    )
+    if price_difference and price_difference > 0:
+        price_bit = f" Prices differ by {price_difference:,.0f}."
+    else:
+        price_bit = (
+            " Both are priced the same."
+            if len(products) == 2
+            else " All are priced the same."
+        )
     if value is None or value.id == cheapest.id:
         return (
             f"{cheapest.title} is the cheapest at "

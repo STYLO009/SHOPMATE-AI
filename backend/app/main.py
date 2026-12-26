@@ -18,6 +18,7 @@ from app.api import (
     chat,
     conversations,
     offers,
+    orders,
     products,
     recommendations,
     reviews,
@@ -154,6 +155,7 @@ app.include_router(reviews.router)
 app.include_router(conversations.router)
 app.include_router(watchlist.router)
 app.include_router(offers.router)
+app.include_router(orders.router)
 
 
 @app.get("/api/health", tags=["system"])

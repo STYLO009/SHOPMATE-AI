@@ -3,6 +3,7 @@ import { Inter, Sora } from "next/font/google";
 import { MotionConfig } from "framer-motion";
 import "./globals.css";
 import { AuthProvider } from "@/context/AuthContext";
+import { BasketProvider } from "@/context/BasketContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import AmbientBackground from "@/components/AmbientBackground";
 import Footer from "@/components/Footer";
@@ -61,9 +62,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <MotionConfig reducedMotion="user">
           <ThemeProvider>
             <AuthProvider>
-              {children}
-              <Footer />
-              <ChatDock />
+              <BasketProvider>
+                {children}
+                <Footer />
+                <ChatDock />
+              </BasketProvider>
             </AuthProvider>
           </ThemeProvider>
         </MotionConfig>
